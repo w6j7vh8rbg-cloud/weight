@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>体重＆トレーニング管理</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-24 sm:pb-12 selection:bg-emerald-100 selection:text-emerald-800">
+
+  <!-- ヘッダー（PCではタブナビゲーションも表示） -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-2xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-sky-500 flex items-center justify-center text-white shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Z"/>
+            <path d="M12 7v5l3 3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-800 leading-tight">FitLog</h1>
+          <p class="text-[10px] font-medium text-slate-400 hidden sm:block">体重＆トレーニング管理</p>
+        </div>
+      </div>
+
+      <!-- PC用上部タブナビゲーション -->
+      <nav class="hidden sm:flex items-center bg-slate-100/90 p-1 rounded-xl gap-1" aria-label="メインナビゲーション">
+        <button type="button" data-tab="home" class="nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold transition">ホーム</button>
+        <button type="button" data-tab="suggest" class="nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold transition">トレ提案</button>
+        <button type="button" data-tab="workout" class="nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold transition">トレ記録</button>
+        <button type="button" data-tab="history" class="nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold transition">履歴・設定</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-2xl mx-auto px-4 pt-5">
+
+    <!-- 初期状態（データが空のとき）のウェルカムバナー -->
+    <section id="emptyBanner" class="hidden mb-5 bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-200/80 rounded-2xl p-5 shadow-sm">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-sm text-xl">
+          ✨
+        </div>
+        <div class="flex-1">
+          <h2 class="font-bold text-slate-800 text-base">ようこそ！体重とトレーニングを記録しましょう</h2>
+          <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+            まずはサンプルデータを読み込むと、グラフやトレーニング提案の動きをすぐにお試しいただけます。
+          </p>
+          <button id="loadSampleBtn" type="button" class="mt-3.5 w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-emerald-50 text-emerald-700 font-semibold text-sm rounded-xl border border-emerald-200 shadow-sm active:scale-95 transition flex items-center justify-center gap-2">
+            <span>📥</span> サンプルデータを読み込む
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- タブ1：ホーム（体重管理）                    -->
+    <!-- ========================================== -->
+    <div id="tab-home" class="tab-panel space-y-5">
+      <!-- サマリーカード -->
+      <section aria-label="体重サマリー">
+        <div class="grid grid-cols-2 gap-3">
+          <!-- 現在の体重 -->
+          <div class="col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-slate-400">現在の体重</p>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="summaryWeight" class="text-4xl font-bold tracking-tight text-slate-800">--.-</span>
+                <span class="text-base font-medium text-slate-500">kg</span>
+              </div>
+              <p id="summaryDate" class="text-xs text-slate-400 mt-1">記録がありません</p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs font-medium text-slate-400 mb-1">前回比</p>
+              <span id="summaryDiff" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-500">--</span>
+            </div>
+          </div>
+
+          <!-- 目標まで -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-400">目標まで</p>
+              <span id="summaryTargetLabel" class="text-[11px] font-medium text-slate-400">未設定</span>
+            </div>
+            <div class="mt-2">
+              <p id="summaryGoalValue" class="text-xl font-bold text-slate-800">--</p>
+              <p id="summaryGoalSub" class="text-xs text-slate-400 mt-0.5">設定から目標を入力</p>
+            </div>
+          </div>
+
+          <!-- BMI -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-400">BMI</p>
+              <span id="summaryBmiBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">--</span>
+            </div>
+            <div class="mt-2">
+              <p id="summaryBmiValue" class="text-xl font-bold text-slate-800">--.-</p>
+              <p id="summaryHeightSub" class="text-xs text-slate-400 mt-0.5">身長を設定すると表示</p>
+            </div>
+          </div>
+
+          <!-- 今日の消費カロリー -->
+          <div class="col-span-2 bg-gradient-to-r from-emerald-500 to-sky-500 rounded-2xl p-4 shadow-sm text-white flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-emerald-50/90">今日のトレーニング消費カロリー</p>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="summaryTodayBurned" class="text-2xl font-bold">0</span>
+                <span class="text-xs font-medium text-emerald-50">kcal</span>
+              </div>
+            </div>
+            <button type="button" id="quickGoWorkoutBtn" class="px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-xs text-xs font-bold text-white active:scale-95 transition">
+              ＋ トレ記録
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 体重記録フォーム -->
+      <section id="weightFormSection" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="weightFormTitle" class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>
+            今日の体重を記録
+          </h2>
+          <button id="cancelWeightEditBtn" type="button" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg transition">
+            編集をキャンセル
+          </button>
+        </div>
+
+        <form id="weightForm" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="inputDate" class="block text-xs font-semibold text-slate-500 mb-1.5">日付</label>
+              <input type="date" id="inputDate" required
+                class="w-full h-12 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 font-medium text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+            </div>
+            <div>
+              <label for="inputWeight" class="block text-xs font-semibold text-slate-500 mb-1.5">体重 (kg) <span class="text-rose-500">*</span></label>
+              <input type="number" id="inputWeight" step="0.1" min="10" max="300" inputmode="decimal" placeholder="60.5" required
+                class="w-full h-12 px-3.5 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 font-bold text-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+            </div>
+          </div>
+
+          <!-- 任意項目トグル -->
+          <div>
+            <button type="button" id="toggleOptionalBtn" class="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 py-1 transition">
+              <svg id="optionalChevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+              任意項目（体脂肪率・摂取カロリー・メモ）
+            </button>
+
+            <div id="optionalFields" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="inputBodyFat" class="block text-xs font-medium text-slate-500 mb-1">体脂肪率 (%)</label>
+                  <input type="number" id="inputBodyFat" step="0.1" min="1" max="80" inputmode="decimal" placeholder="18.5"
+                    class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+                </div>
+                <div>
+                  <label for="inputCalories" class="block text-xs font-medium text-slate-500 mb-1">摂取カロリー (kcal)</label>
+                  <input type="number" id="inputCalories" step="10" min="0" max="15000" inputmode="numeric" placeholder="1850"
+                    class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+                </div>
+              </div>
+              <div>
+                <label for="inputMemo" class="block text-xs font-medium text-slate-500 mb-1">メモ</label>
+                <input type="text" id="inputMemo" maxlength="100" placeholder="夜は軽めにした、よく眠れた など"
+                  class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-800 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="weightSubmitBtn"
+            class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-bold text-base shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <span>体重を記録する</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- 体重推移グラフ -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-1.5 h-5 bg-sky-500 rounded-full"></span>
+            体重の推移
+          </h2>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl" role="group" aria-label="体重グラフ期間">
+            <button type="button" data-range="7" class="weight-range-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">7日</button>
+            <button type="button" data-range="30" class="weight-range-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">30日</button>
+            <button type="button" data-range="90" class="weight-range-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">90日</button>
+            <button type="button" data-range="all" class="weight-range-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">全期間</button>
+          </div>
+        </div>
+        <div class="relative w-full h-64">
+          <canvas id="weightChart"></canvas>
+          <div id="weightChartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-slate-400 text-sm bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+            表示するデータがありません
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- タブ2：トレ提案（パーソナライズ提案）        -->
+    <!-- ========================================== -->
+    <div id="tab-suggest" class="tab-panel hidden space-y-5">
+      <!-- ユーザー状態の自動参照カード -->
+      <section class="bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-200/70 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-sm text-lg">
+            🎯
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <p class="font-bold text-slate-800 mb-0.5">あなたのデータに合わせてメニューを作成します</p>
+            <p id="suggestProfileSummary">現在の体重・目標体重・BMIを参照して最適な消費カロリーを算出します。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 条件選択フォーム -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-4">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>
+          トレーニング条件を選択
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- 目的 -->
+          <div>
+            <label for="suggestGoal" class="block text-xs font-semibold text-slate-500 mb-1.5">目的</label>
+            <select id="suggestGoal" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <option value="fatburn">脂肪燃焼・ダイエット</option>
+              <option value="muscle">筋力アップ</option>
+              <option value="core">体幹・姿勢改善</option>
+              <option value="refresh">運動不足解消・リフレッシュ</option>
+            </select>
+          </div>
+
+          <!-- レベル -->
+          <div>
+            <label for="suggestLevel" class="block text-xs font-semibold text-slate-500 mb-1.5">レベル</label>
+            <select id="suggestLevel" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <option value="beginner">初心者（無理なく続けたい）</option>
+              <option value="intermediate">中級者（しっかり汗をかきたい）</option>
+              <option value="advanced">上級者（高強度で追い込みたい）</option>
+            </select>
+          </div>
+
+          <!-- 時間 -->
+          <div>
+            <label for="suggestDuration" class="block text-xs font-semibold text-slate-500 mb-1.5">確保できる時間</label>
+            <select id="suggestDuration" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <option value="10">10分（スキマ時間）</option>
+              <option value="20" selected>20分（ちょうどいい）</option>
+              <option value="30">30分（しっかり運動）</option>
+              <option value="45">45分（本格トレーニング）</option>
+            </select>
+          </div>
+
+          <!-- 場所・環境 -->
+          <div>
+            <label for="suggestPlace" class="block text-xs font-semibold text-slate-500 mb-1.5">場所・環境</label>
+            <select id="suggestPlace" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <option value="home">自宅・自重のみ</option>
+              <option value="outdoor">屋外OK（ラン・ウォーク可）</option>
+              <option value="gym">ジム・器具あり</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" id="generateMenuBtn"
+          class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-bold text-base shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span>✨</span> おすすめメニューを提案する
+        </button>
+      </section>
+
+      <!-- 提案結果表示エリア -->
+      <section id="suggestedMenuResult" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <span id="suggestedMenuTag" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 mb-1">提案メニュー</span>
+            <h3 id="suggestedMenuTitle" class="text-base font-bold text-slate-800">おすすめトレーニング</h3>
+          </div>
+          <div class="text-right bg-sky-50 px-3.5 py-2 rounded-xl border border-sky-100">
+            <p class="text-[11px] font-semibold text-sky-600">推定合計消費</p>
+            <p class="text-xl font-bold text-sky-700"><span id="suggestedTotalKcal">0</span> <span class="text-xs font-medium">kcal</span></p>
+          </div>
+        </div>
+
+        <!-- メニューリスト -->
+        <div id="suggestedMenuItems" class="space-y-3"></div>
+
+        <!-- ワンタップ完了記録ボタン -->
+        <div class="pt-2">
+          <button type="button" id="completeSuggestedMenuBtn"
+            class="w-full h-12 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <span>✅</span> このメニューを完了して記録する
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- タブ3：トレ記録（カロリー計算・記録・グラフ） -->
+    <!-- ========================================== -->
+    <div id="tab-workout" class="tab-panel hidden space-y-5">
+      <!-- トレーニングサマリー -->
+      <section class="grid grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">今週の消費</p>
+          <p class="text-lg sm:text-xl font-bold text-emerald-600 mt-1"><span id="wkWeekKcal">0</span><span class="text-[11px] font-normal text-slate-500 ml-0.5">kcal</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">今月の回数</p>
+          <p class="text-lg sm:text-xl font-bold text-sky-600 mt-1"><span id="wkMonthCount">0</span><span class="text-[11px] font-normal text-slate-500 ml-0.5">回</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">今月の時間</p>
+          <p class="text-lg sm:text-xl font-bold text-slate-800 mt-1"><span id="wkMonthMins">0</span><span class="text-[11px] font-normal text-slate-500 ml-0.5">分</span></p>
+        </div>
+      </section>
+
+      <!-- 消費カロリー計算＆トレーニング記録フォーム -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+          <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>
+          消費カロリー計算＆トレ記録
+        </h2>
+
+        <form id="workoutForm" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="wkDate" class="block text-xs font-semibold text-slate-500 mb-1.5">日付</label>
+              <input type="date" id="wkDate" required
+                class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+            </div>
+            <div>
+              <label for="wkWeight" class="block text-xs font-semibold text-slate-500 mb-1.5">計算用体重 (kg)</label>
+              <input type="number" id="wkWeight" step="0.1" min="20" max="250" inputmode="decimal" required
+                class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+            </div>
+          </div>
+
+          <!-- 種目選択 -->
+          <div>
+            <label for="wkExercise" class="block text-xs font-semibold text-slate-500 mb-1.5">トレーニング種目</label>
+            <select id="wkExercise" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <!-- JSで生成 -->
+            </select>
+          </div>
+
+          <!-- カスタム種目入力エリア -->
+          <div id="customExerciseArea" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <label for="wkCustomName" class="block text-xs font-semibold text-slate-500 mb-1">カスタム種目名</label>
+              <input type="text" id="wkCustomName" maxlength="40" placeholder="例：ダンス、階段昇降"
+                class="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            </div>
+            <div>
+              <label for="wkCustomMets" class="block text-xs font-semibold text-slate-500 mb-1">強度（METs目安）</label>
+              <select id="wkCustomMets" class="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <option value="3.0">軽め（3.0 METs）</option>
+                <option value="5.0" selected>普通（5.0 METs）</option>
+                <option value="8.0">きつめ（8.0 METs）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 時間（分）とリアルタイム計算結果 -->
+          <div class="grid grid-cols-2 gap-3 items-end">
+            <div>
+              <label for="wkDuration" class="block text-xs font-semibold text-slate-500 mb-1.5">時間 (分)</label>
+              <input type="number" id="wkDuration" min="1" max="600" step="1" value="30" inputmode="numeric" required
+                class="w-full h-12 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-bold text-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+            </div>
+            <div class="h-12 px-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-between">
+              <span class="text-xs font-semibold text-emerald-700">消費目安</span>
+              <span class="text-xl font-bold text-emerald-700"><span id="wkCalcKcal">0</span> <span class="text-xs font-medium">kcal</span></span>
+            </div>
+          </div>
+
+          <!-- メモ -->
+          <div>
+            <label for="wkMemo" class="block text-xs font-semibold text-slate-500 mb-1.5">メモ（セット数・感想など）</label>
+            <input type="text" id="wkMemo" maxlength="100" placeholder="例：15回×3セット、いい汗かいた！"
+              class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+          </div>
+
+          <button type="submit"
+            class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-bold text-base shadow-sm active:scale-[0.98] transition">
+            トレーニングを記録する
+          </button>
+        </form>
+      </section>
+
+      <!-- 日別消費カロリー推移（棒グラフ） -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-1.5 h-5 bg-sky-500 rounded-full"></span>
+            日別の消費カロリー
+          </h2>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-wkrange="7" class="wk-range-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition">7日</button>
+            <button type="button" data-wkrange="30" class="wk-range-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition">30日</button>
+          </div>
+        </div>
+        <div class="relative w-full h-56">
+          <canvas id="workoutChart"></canvas>
+        </div>
+      </section>
+
+      <!-- 最近のトレーニング記録 -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-1.5 h-5 bg-slate-400 rounded-full"></span>
+            最近のトレーニング記録
+          </h2>
+          <span id="wkRecentCount" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0件</span>
+        </div>
+        <div id="wkRecentList" class="divide-y divide-slate-100"></div>
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- タブ4：履歴・設定                           -->
+    <!-- ========================================== -->
+    <div id="tab-history" class="tab-panel hidden space-y-5">
+      <!-- 履歴セクション -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>
+            記録履歴
+          </h2>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-hmode="weight" class="history-mode-btn px-3 py-1 text-xs font-bold rounded-lg transition">体重</button>
+            <button type="button" data-hmode="workout" class="history-mode-btn px-3 py-1 text-xs font-bold rounded-lg transition">トレ</button>
+          </div>
+        </div>
+        <div id="fullHistoryList" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto pr-1"></div>
+      </section>
+
+      <!-- プロフィール・目標設定 -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+          <span class="w-1.5 h-5 bg-sky-500 rounded-full"></span>
+          目標・プロフィール設定
+        </h2>
+        <form id="settingsForm" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="settingTargetWeight" class="block text-xs font-semibold text-slate-600 mb-1.5">目標体重 (kg)</label>
+              <input type="number" id="settingTargetWeight" step="0.1" min="20" max="250" inputmode="decimal" placeholder="58.0"
+                class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-semibold text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            </div>
+            <div>
+              <label for="settingHeight" class="block text-xs font-semibold text-slate-600 mb-1.5">身長 (cm)</label>
+              <input type="number" id="settingHeight" step="0.1" min="50" max="250" inputmode="decimal" placeholder="168.0"
+                class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-semibold text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            </div>
+            <div>
+              <label for="settingAge" class="block text-xs font-semibold text-slate-600 mb-1.5">年齢（任意）</label>
+              <input type="number" id="settingAge" min="10" max="120" inputmode="numeric" placeholder="30"
+                class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-semibold text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            </div>
+            <div>
+              <label for="settingGender" class="block text-xs font-semibold text-slate-600 mb-1.5">性別（任意）</label>
+              <select id="settingGender" class="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-semibold text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <option value="">未設定</option>
+                <option value="male">男性</option>
+                <option value="female">女性</option>
+                <option value="other">その他</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm active:scale-[0.98] transition">
+            設定を保存する
+          </button>
+        </form>
+      </section>
+
+      <!-- データ管理・バックアップ -->
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-3.5">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <span class="w-1.5 h-5 bg-slate-400 rounded-full"></span>
+          データ管理・バックアップ
+        </h2>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          すべてのデータはブラウザ内に自動保存されます。CSVでの書き出しや、JSONファイルでのバックアップ・復元が可能です。
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="exportWeightCsvBtn" type="button" class="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <span>📊</span> 体重CSV
+          </button>
+          <button id="exportWorkoutCsvBtn" type="button" class="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <span>🏃</span> トレCSV
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="exportJsonBtn" type="button" class="h-11 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <span>💾</span> JSON保存
+          </button>
+          <label class="h-11 px-3 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition">
+            <span>📂</span> JSON復元
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+          </label>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between border-t border-slate-100">
+          <button id="loadSampleInSettingsBtn" type="button" class="text-xs font-semibold text-emerald-600 hover:underline py-1">
+            サンプルデータを読み込む
+          </button>
+          <button id="clearAllDataBtn" type="button" class="text-xs font-semibold text-rose-500 hover:underline py-1">
+            全データをリセット
+          </button>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- モバイル用下部タブナビゲーション -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe" aria-label="モバイルナビゲーション">
+    <div class="grid grid-cols-4 h-16">
+      <button type="button" data-tab="home" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>ホーム</span>
+      </button>
+      <button type="button" data-tab="suggest" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+        <span>トレ提案</span>
+      </button>
+      <button type="button" data-tab="workout" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+        <span>トレ記録</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>履歴・設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 汎用確認モーダル -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-xl space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-800">確認</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex gap-2.5 pt-1">
+        <button id="confirmCancelBtn" type="button" class="flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">キャンセル</button>
+        <button id="confirmOkBtn" type="button" class="flex-1 h-11 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm transition">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-medium shadow-lg whitespace-nowrap">
+      <span id="toastMessage">保存しました</span>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 定数・マスターデータ
+      // ==========================================
+      const STORAGE_KEYS = {
+        RECORDS: 'weight_tracker_records_v1',
+        WORKOUTS: 'weight_tracker_workouts_v1',
+        SETTINGS: 'weight_tracker_settings_v1'
+      };
+
+      // 定番種目とMETs値
+      const EXERCISES = [
+        { id: 'walk', name: 'ウォーキング', mets: 3.5 },
+        { id: 'brisk_walk', name: '速歩き', mets: 4.3 },
+        { id: 'jogging', name: 'ジョギング', mets: 7.0 },
+        { id: 'running', name: 'ランニング', mets: 9.8 },
+        { id: 'squat', name: 'スクワット', mets: 5.0 },
+        { id: 'pushup', name: '腕立て伏せ', mets: 3.8 },
+        { id: 'abs', name: '腹筋・プランク', mets: 3.8 },
+        { id: 'hiit', name: 'バーピー・HIIT', mets: 8.0 },
+        { id: 'yoga', name: 'ヨガ・ストレッチ', mets: 2.5 },
+        { id: 'cycling', name: 'サイクリング', mets: 6.8 },
+        { id: 'swimming', name: '水泳', mets: 7.0 },
+        { id: 'ball', name: 'バスケットボール・球技', mets: 6.5 },
+        { id: 'jumprope', name: '縄跳び', mets: 10.0 },
+        { id: 'strength', name: '筋トレ総合', mets: 6.0 },
+        { id: 'custom', name: 'その他（カスタム入力）', mets: 5.0 }
+      ];
+
+      // ==========================================
+      // アプリ状態
+      // ==========================================
+      let records = [];   // 体重記録
+      let workouts = [];  // トレーニング記録 { id, date, name, duration, mets, calories, memo }
+      let settings = { targetWeight: null, height: null, age: null, gender: '' };
+
+      let activeTab = 'home';
+      let weightRange = '30';
+      let workoutRange = '7';
+      let historyMode = 'weight';
+      let lastSuggestedMenu = null;
+
+      let weightChartInstance = null;
+      let workoutChartInstance = null;
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // ==========================================
+      // DOM参照
+      // ==========================================
+      const $ = (id) => document.getElementById(id);
+
+      // ==========================================
+      // ユーティリティ
+      // ==========================================
+      function getTodayString() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function formatDisplayDate(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        return `${y}/${m}/${d} (${days[new Date(y, m - 1, d).getDay()]})`;
+      }
+
+      function formatShortDate(dateStr) {
+        const [, m, d] = dateStr.split('-').map(Number);
+        return `${m}/${d}`;
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      /** 現在の計算基準となる体重を取得（最新記録 → 目標体重 → 60kg） */
+      function getCurrentWeightForCalc() {
+        if (records.length > 0) return records[records.length - 1].weight;
+        if (settings.targetWeight) return settings.targetWeight;
+        return 60.0;
+      }
+
+      /** 消費カロリー計算式: METs × 体重(kg) × 時間(h) × 1.05 */
+      function calcCalories(mets, weightKg, durationMins) {
+        if (!mets || !weightKg || !durationMins) return 0;
+        return Math.round(mets * weightKg * (durationMins / 60) * 1.05);
+      }
+
+      function showToast(msg) {
+        $('toastMessage').textContent = msg;
+        const t = $('toast');
+        t.classList.remove('opacity-0', 'translate-y-3');
+        t.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          t.classList.add('opacity-0', 'translate-y-3');
+          t.classList.remove('opacity-100', 'translate-y-0');
+        }, 2500);
+      }
+
+      function showConfirm(title, message, okText, isDanger, onConfirm) {
+        $('confirmTitle').textContent = title;
+        $('confirmMessage').textContent = message;
+        const okBtn = $('confirmOkBtn');
+        okBtn.textContent = okText || '実行する';
+        okBtn.className = isDanger
+          ? 'flex-1 h-11 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm transition'
+          : 'flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition';
+        confirmCallback = onConfirm;
+        $('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        $('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      // ==========================================
+      // データ永続化
+      // ==========================================
+      function loadData() {
+        try {
+          const r = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS) || '[]');
+          if (Array.isArray(r)) records = r;
+          const w = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORKOUTS) || '[]');
+          if (Array.isArray(w)) workouts = w;
+          const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}');
+          if (s && typeof s === 'object') {
+            settings = {
+              targetWeight: s.targetWeight ?? null,
+              height: s.height ?? null,
+              age: s.age ?? null,
+              gender: s.gender ?? ''
+            };
+          }
+        } catch (err) {
+          console.error('読み込みエラー:', err);
+        }
+        sortAllData();
+      }
+
+      function saveData() {
+        try {
+          sortAllData();
+          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
+          localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(workouts));
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        } catch (err) {
+          console.error('保存エラー:', err);
+          showToast('データの保存に失敗しました');
+        }
+      }
+
+      function sortAllData() {
+        records.sort((a, b) => a.date.localeCompare(b.date));
+        workouts.sort((a, b) => b.date.localeCompare(a.date) || (b.id || 0) - (a.id || 0));
+      }
+
+      // ==========================================
+      // タブ切替
+      // ==========================================
+      function switchTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        $(`tab-${tabName}`).classList.remove('hidden');
+
+        // PCナビ
+        document.querySelectorAll('.nav-tab-pc').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-600 shadow-xs transition'
+            : 'nav-tab-pc px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition';
+        });
+
+        // モバイルナビ
+        document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-emerald-600 transition'
+            : 'nav-tab-mobile flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-400 transition';
+        });
+
+        // タブごとの再描画
+        if (tabName === 'home') renderWeightChart();
+        if (tabName === 'suggest') renderSuggestProfile();
+        if (tabName === 'workout') {
+          syncWorkoutWeightInput();
+          updateWorkoutCalcPreview();
+          renderWorkoutChart();
+        }
+        if (tabName === 'history') {
+          populateSettingsForm();
+          renderFullHistory();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==========================================
+      // レンダリング統合
+      // ==========================================
+      function renderAll() {
+        $('emptyBanner').classList.toggle('hidden', records.length > 0 || workouts.length > 0);
+        renderHomeSummary();
+        renderWeightChart();
+        renderSuggestProfile();
+        renderWorkoutSummary();
+        renderWorkoutChart();
+        renderRecentWorkouts();
+        renderFullHistory();
+        populateSettingsForm();
+      }
+
+      // ==========================================
+      // タブ1：ホーム（体重）の描画
+      // ==========================================
+      function renderHomeSummary() {
+        const today = getTodayString();
+        const todayBurned = workouts
+          .filter(w => w.date === today)
+          .reduce((sum, w) => sum + (Number(w.calories) || 0), 0);
+        $('summaryTodayBurned').textContent = todayBurned.toLocaleString();
+
+        if (records.length === 0) {
+          $('summaryWeight').textContent = '--.-';
+          $('summaryDate').textContent = '記録がありません';
+          $('summaryDiff').textContent = '--';
+          $('summaryDiff').className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-500';
+        } else {
+          const latest = records[records.length - 1];
+          const prev = records.length >= 2 ? records[records.length - 2] : null;
+          $('summaryWeight').textContent = latest.weight.toFixed(1);
+          $('summaryDate').textContent = `${formatDisplayDate(latest.date)} の記録`;
+
+          if (prev) {
+            const diff = +(latest.weight - prev.weight).toFixed(1);
+            if (diff < 0) {
+              $('summaryDiff').textContent = `${diff.toFixed(1)} kg`;
+              $('summaryDiff').className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-emerald-50 text-emerald-600';
+            } else if (diff > 0) {
+              $('summaryDiff').textContent = `+${diff.toFixed(1)} kg`;
+              $('summaryDiff').className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-rose-50 text-rose-500';
+            } else {
+              $('summaryDiff').textContent = '±0.0 kg';
+              $('summaryDiff').className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-500';
+            }
+          } else {
+            $('summaryDiff').textContent = '初回記録';
+            $('summaryDiff').className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-500';
+          }
+        }
+
+        // 目標体重
+        if (settings.targetWeight) {
+          $('summaryTargetLabel').textContent = `目標 ${settings.targetWeight.toFixed(1)}kg`;
+          if (records.length > 0) {
+            const remain = +(records[records.length - 1].weight - settings.targetWeight).toFixed(1);
+            if (remain <= 0) {
+              $('summaryGoalValue').innerHTML = '<span class="text-emerald-600">🎉 達成！</span>';
+              $('summaryGoalSub').textContent = remain === 0 ? '目標ぴったり！' : `目標より ${Math.abs(remain).toFixed(1)}kg 減`;
+            } else {
+              $('summaryGoalValue').textContent = `あと ${remain.toFixed(1)} kg`;
+              $('summaryGoalSub').textContent = 'コツコツ続けましょう';
+            }
+          } else {
+            $('summaryGoalValue').textContent = '--';
+            $('summaryGoalSub').textContent = '体重を記録すると表示';
+          }
+        } else {
+          $('summaryTargetLabel').textContent = '未設定';
+          $('summaryGoalValue').textContent = '--';
+          $('summaryGoalSub').textContent = '設定から目標を入力';
+        }
+
+        // BMI
+        if (settings.height && records.length > 0) {
+          const bmi = records[records.length - 1].weight / Math.pow(settings.height / 100, 2);
+          $('summaryBmiValue').textContent = bmi.toFixed(1);
+          $('summaryHeightSub').textContent = `身長 ${settings.height.toFixed(1)} cm`;
+          let label = '普通体重', cls = 'bg-emerald-50 text-emerald-600';
+          if (bmi < 18.5) { label = '低体重'; cls = 'bg-sky-50 text-sky-600'; }
+          else if (bmi >= 25) { label = '肥満気味'; cls = 'bg-amber-50 text-amber-600'; }
+          $('summaryBmiBadge').textContent = label;
+          $('summaryBmiBadge').className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${cls}`;
+        } else {
+          $('summaryBmiValue').textContent = '--.-';
+          $('summaryBmiBadge').textContent = '--';
+          $('summaryBmiBadge').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+          $('summaryHeightSub').textContent = settings.height ? `身長 ${settings.height.toFixed(1)} cm` : '身長を設定すると表示';
+        }
+      }
+
+      function renderWeightChart() {
+        document.querySelectorAll('.weight-range-btn').forEach(btn => {
+          const active = btn.dataset.range === weightRange;
+          btn.className = active
+            ? 'weight-range-btn px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white text-emerald-600 shadow-xs transition'
+            : 'weight-range-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition';
+        });
+
+        let filtered = records;
+        if (weightRange !== 'all' && records.length > 0) {
+          const days = parseInt(weightRange, 10);
+          const [y, m, d] = records[records.length - 1].date.split('-').map(Number);
+          const cutoff = new Date(y, m - 1, d);
+          cutoff.setDate(cutoff.getDate() - (days - 1));
+          filtered = records.filter(r => {
+            const [ry, rm, rd] = r.date.split('-').map(Number);
+            return new Date(ry, rm - 1, rd) >= cutoff;
+          });
+        }
+
+        if (filtered.length === 0) {
+          $('weightChartEmpty').classList.remove('hidden');
+          if (weightChartInstance) { weightChartInstance.destroy(); weightChartInstance = null; }
+          return;
+        }
+        $('weightChartEmpty').classList.add('hidden');
+
+        const labels = filtered.map(r => formatShortDate(r.date));
+        const weights = filtered.map(r => r.weight);
+        const datasets = [{
+          label: '体重 (kg)',
+          data: weights,
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          borderWidth: 2.5,
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: '#10b981',
+          pointBorderWidth: 2,
+          pointRadius: filtered.length > 35 ? 2 : 4,
+          fill: true,
+          tension: 0.3
+        }];
+
+        if (settings.targetWeight) {
+          datasets.push({
+            label: `目標 (${settings.targetWeight.toFixed(1)}kg)`,
+            data: filtered.map(() => settings.targetWeight),
+            borderColor: '#f59e0b',
+            borderWidth: 2,
+            borderDash: [6, 4],
+            pointRadius: 0,
+            fill: false
+          });
+        }
+
+        const allVals = settings.targetWeight ? [...weights, settings.targetWeight] : weights;
+        if (weightChartInstance) weightChartInstance.destroy();
+
+        weightChartInstance = new Chart($('weightChart').getContext('2d'), {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: !!settings.targetWeight, position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                padding: 10,
+                cornerRadius: 10,
+                callbacks: {
+                  title: (items) => formatDisplayDate(filtered[items[0].dataIndex].date),
+                  label: (item) => `${item.dataset.label}: ${Number(item.raw).toFixed(1)} kg`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { maxTicksLimit: 7, color: '#94a3b8', font: { size: 11 } } },
+              y: {
+                min: Math.floor(Math.min(...allVals) - 1),
+                max: Math.ceil(Math.max(...allVals) + 1),
+                grid: { color: '#f1f5f9' },
+                ticks: { color: '#94a3b8', font: { size: 11 }, callback: (v) => `${v}kg` }
+              }
+            }
+          }
+        });
+      }
+
+      // ==========================================
+      // タブ2：トレーニングメニュー提案
+      // ==========================================
+      function renderSuggestProfile() {
+        const w = getCurrentWeightForCalc();
+        const hasRec = records.length > 0;
+        let text = `計算基準の体重：${w.toFixed(1)}kg${hasRec ? '（最新記録）' : '（仮設定）'}`;
+        if (settings.targetWeight && hasRec) {
+          const diff = +(w - settings.targetWeight).toFixed(1);
+          text += diff > 0 ? ` ／ 目標まであと ${diff.toFixed(1)}kg` : ' ／ 目標達成中！維持・強化向け';
+        }
+        if (settings.height && hasRec) {
+          const bmi = (w / Math.pow(settings.height / 100, 2)).toFixed(1);
+          text += ` ／ BMI ${bmi}`;
+        }
+        $('suggestProfileSummary').textContent = text;
+      }
+
+      /** 条件に応じたパーソナライズメニュー生成ロジック */
+      function generatePersonalizedMenu() {
+        const goal = $('suggestGoal').value;
+        const level = $('suggestLevel').value;
+        const totalMins = parseInt($('suggestDuration').value, 10);
+        const place = $('suggestPlace').value;
+        const weight = getCurrentWeightForCalc();
+
+        // レベルによる強度係数（METs微調整＆回数目安）
+        const levelMult = level === 'beginner' ? 0.88 : level === 'advanced' ? 1.15 : 1.0;
+        const repNote = level === 'beginner' ? '10回×2セット目安' : level === 'advanced' ? '15〜20回×4セット目安' : '12〜15回×3セット目安';
+
+        // ウォームアップとクールダウンの時間配分
+        const warmupMins = totalMins <= 10 ? 2 : totalMins <= 20 ? 3 : 5;
+        const cooldownMins = totalMins <= 10 ? 2 : totalMins <= 20 ? 3 : 5;
+        const mainMins = Math.max(4, totalMins - warmupMins - cooldownMins);
+
+        const items = [];
+
+        // 1. ウォームアップ
+        items.push({
+          phase: 'ウォームアップ',
+          name: place === 'outdoor' ? '動的ストレッチ＆軽い足踏み' : '肩回し・股関節ストレッチ',
+          mins: warmupMins,
+          mets: +(2.5 * levelMult).toFixed(1),
+          guide: `${warmupMins}分`,
+          tip: '呼吸を止めずに関節を大きく動かし、心拍数をゆっくり上げましょう。'
+        });
+
+        // 2. メインメニュー（目的×場所で最適化）
+        const halfMain = Math.floor(mainMins / 2);
+        const remMain = mainMins - halfMain;
+
+        if (goal === 'fatburn') {
+          if (place === 'outdoor') {
+            items.push({
+              phase: 'メイン①',
+              name: level === 'beginner' ? '速歩き（パワーウォーキング）' : 'ジョギング',
+              mins: mainMins,
+              mets: +(level === 'beginner' ? 4.3 : level === 'advanced' ? 8.5 : 7.0),
+              guide: `${mainMins}分`,
+              tip: '会話できるくらいのペースを保つと、効率よく脂肪が燃焼します。'
+            });
+          } else if (place === 'gym') {
+            items.push({
+              phase: 'メイン①',
+              name: 'エアロバイク or トレッドミル',
+              mins: halfMain,
+              mets: +(6.8 * levelMult).toFixed(1),
+              guide: `${halfMain}分`,
+              tip: 'やや息が弾む負荷に設定し、一定のテンポで続けましょう。'
+            });
+            items.push({
+              phase: 'メイン②',
+              name: 'サーキット筋トレ（全身マシン）',
+              mins: remMain,
+              mets: +(6.0 * levelMult).toFixed(1),
+              guide: `${remMain}分（${repNote}）`,
+              tip: '種目間の休憩を短め（30秒）にすると消費カロリーがアップします。'
+            });
+          } else {
+            items.push({
+              phase: 'メイン①',
+              name: level === 'beginner' ? 'もも上げ＆ステップエクササイズ' : 'バーピー・ジャンピングジャック（HIIT）',
+              mins: halfMain,
+              mets: +(level === 'beginner' ? 4.5 : 8.0 * levelMult).toFixed(1),
+              guide: `${halfMain}分（30秒運動＋15秒休憩）`,
+              tip: '着地は静かに、体幹を意識してリズミカルに動きましょう。'
+            });
+            items.push({
+              phase: 'メイン②',
+              name: 'ワイドスクワット＆マウンテンクライマー',
+              mins: remMain,
+              mets: +(5.5 * levelMult).toFixed(1),
+              guide: `${remMain}分（${repNote}）`,
+              tip: '下半身の大きな筋肉を使うことで基礎代謝アップに繋がります。'
+            });
+          }
+        } else if (goal === 'muscle') {
+          if (place === 'gym') {
+            items.push({
+              phase: 'メイン①',
+              name: 'レッグプレス＆チェストプレス',
+              mins: halfMain,
+              mets: +(6.0 * levelMult).toFixed(1),
+              guide: `${halfMain}分（${repNote}）`,
+              tip: '戻す動作をゆっくり（3秒）行うと筋肉への刺激が高まります。'
+            });
+            items.push({
+              phase: 'メイン②',
+              name: 'ラットプルダウン＆ケーブル腹筋',
+              mins: remMain,
+              mets: +(5.5 * levelMult).toFixed(1),
+              guide: `${remMain}分（${repNote}）`,
+              tip: '肩甲骨を寄せる意識で、反動を使わず丁寧に引きましょう。'
+            });
+          } else {
+            items.push({
+              phase: 'メイン①',
+              name: 'スクワット＆ランジ（下半身強化）',
+              mins: halfMain,
+              mets: +(5.0 * levelMult).toFixed(1),
+              guide: `${halfMain}分（${repNote}）`,
+              tip: '膝がつま先より前に出すぎないよう、お尻を後ろに引く意識で。'
+            });
+            items.push({
+              phase: 'メイン②',
+              name: level === 'beginner' ? '膝つき腕立て伏せ＆ヒップリフト' : '腕立て伏せ＆ディップス',
+              mins: remMain,
+              mets: +(4.5 * levelMult).toFixed(1),
+              guide: `${remMain}分（${repNote}）`,
+              tip: '頭からかかとまで一直線をキープし、胸をしっかり下ろしましょう。'
+            });
+          }
+        } else if (goal === 'core') {
+          items.push({
+            phase: 'メイン①',
+            name: 'プランク＆サイドプランク',
+            mins: halfMain,
+            mets: +(3.8 * levelMult).toFixed(1),
+            guide: `${halfMain}分（30〜60秒×3セット）`,
+            tip: '腰が反ったりお尻が上がったりしないよう、お腹に力を入れます。'
+          });
+          items.push({
+            phase: 'メイン②',
+            name: 'バードドッグ＆バックエクステンション',
+            mins: remMain,
+            mets: +(3.5 * levelMult).toFixed(1),
+            guide: `${remMain}分（左右10回×3セット）`,
+            tip: '背骨をまっすぐ伸ばすイメージで、ゆっくり手足を伸ばしましょう。'
+          });
+        } else {
+          // 運動不足解消・リフレッシュ
+          items.push({
+            phase: 'メイン①',
+            name: place === 'outdoor' ? '気分転換ウォーキング' : '全身フローヨガ＆体幹ストレッチ',
+            mins: mainMins,
+            mets: +(place === 'outdoor' ? 3.5 : 3.0 * levelMult).toFixed(1),
+            guide: `${mainMins}分`,
+            tip: '深い呼吸を意識して、肩や腰の力を抜きながら心地よく動きましょう。'
+          });
+        }
+
+        // 3. クールダウン
+        items.push({
+          phase: 'クールダウン',
+          name: '静的ストレッチ＆深呼吸',
+          mins: cooldownMins,
+          mets: 2.3,
+          guide: `${cooldownMins}分`,
+          tip: '使った筋肉を20秒ほどじっくり伸ばし、疲労回復を促します。'
+        });
+
+        // カロリー計算
+        let totalKcal = 0;
+        items.forEach(item => {
+          item.kcal = calcCalories(item.mets, weight, item.mins);
+          totalKcal += item.kcal;
+        });
+
+        const goalLabels = {
+          fatburn: '脂肪燃焼・ダイエット',
+          muscle: '筋力アップ',
+          core: '体幹・姿勢改善',
+          refresh: '運動不足解消・リフレッシュ'
+        };
+
+        lastSuggestedMenu = {
+          title: `${goalLabels[goal]}（${totalMins}分）`,
+          totalMins,
+          totalKcal,
+          avgMets: +(items.reduce((s, i) => s + i.mets * i.mins, 0) / totalMins).toFixed(1),
+          items
+        };
+
+        // UI描画
+        $('suggestedMenuTag').textContent = `${goalLabels[goal]} ・ ${totalMins}分プラン`;
+        $('suggestedMenuTitle').textContent = `あなたへのおすすめメニュー`;
+        $('suggestedTotalKcal').textContent = totalKcal.toLocaleString();
+
+        $('suggestedMenuItems').innerHTML = items.map(item => `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">${escapeHtml(item.phase)}</span>
+              <span class="text-xs font-bold text-emerald-600">約 ${item.kcal} kcal</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <h4 class="font-bold text-sm text-slate-800">${escapeHtml(item.name)}</h4>
+              <span class="text-xs font-semibold text-slate-500 shrink-0">${escapeHtml(item.guide)}</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">💡 ${escapeHtml(item.tip)}</p>
+          </div>
+        `).join('');
+
+        $('suggestedMenuResult').classList.remove('hidden');
+        $('suggestedMenuResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      // ==========================================
+      // タブ3：トレーニング記録＆カロリー計算
+      // ==========================================
+      function initExerciseSelect() {
+        $('wkExercise').innerHTML = EXERCISES.map(ex =>
+          `<option value="${ex.id}">${ex.name}${ex.id !== 'custom' ? ` (${ex.mets} METs)` : ''}</option>`
+        ).join('');
+      }
+
+      function syncWorkoutWeightInput() {
+        $('wkWeight').value = getCurrentWeightForCalc().toFixed(1);
+      }
+
+      function updateWorkoutCalcPreview() {
+        const exId = $('wkExercise').value;
+        const isCustom = exId === 'custom';
+        $('customExerciseArea').classList.toggle('hidden', !isCustom);
+
+        const mets = isCustom
+          ? parseFloat($('wkCustomMets').value) || 5.0
+          : (EXERCISES.find(e => e.id === exId)?.mets || 5.0);
+        const weight = parseFloat($('wkWeight').value) || getCurrentWeightForCalc();
+        const mins = parseInt($('wkDuration').value, 10) || 0;
+
+        $('wkCalcKcal').textContent = calcCalories(mets, weight, mins).toLocaleString();
+      }
+
+      function renderWorkoutSummary() {
+        const now = new Date();
+        const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+        // 今週（直近7日間）
+        const weekAgo = new Date(now);
+        weekAgo.setDate(now.getDate() - 6);
+        weekAgo.setHours(0, 0, 0, 0);
+
+        let weekKcal = 0, monthCount = 0, monthMins = 0;
+        workouts.forEach(w => {
+          const [y, m, d] = w.date.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          if (dt >= weekAgo) weekKcal += Number(w.calories) || 0;
+          if (w.date.startsWith(currentMonthPrefix)) {
+            monthCount += 1;
+            monthMins += Number(w.duration) || 0;
+          }
+        });
+
+        $('wkWeekKcal').textContent = weekKcal.toLocaleString();
+        $('wkMonthCount').textContent = monthCount.toLocaleString();
+        $('wkMonthMins').textContent = monthMins.toLocaleString();
+      }
+
+      function renderWorkoutChart() {
+        document.querySelectorAll('.wk-range-btn').forEach(btn => {
+          const active = btn.dataset.wkrange === workoutRange;
+          btn.className = active
+            ? 'wk-range-btn px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-sky-600 shadow-xs transition'
+            : 'wk-range-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition';
+        });
+
+        const days = parseInt(workoutRange, 10);
+        const labels = [];
+        const data = [];
+        const today = new Date();
+
+        for (let i = days - 1; i >= 0; i--) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+          const daySum = workouts
+            .filter(w => w.date === dateStr)
+            .reduce((s, w) => s + (Number(w.calories) || 0), 0);
+          data.push(daySum);
+        }
+
+        if (workoutChartInstance) workoutChartInstance.destroy();
+        workoutChartInstance = new Chart($('workoutChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: '消費カロリー (kcal)',
+              data,
+              backgroundColor: 'rgba(14, 165, 233, 0.75)',
+              hoverBackgroundColor: '#0284c7',
+              borderRadius: 6,
+              maxBarThickness: 28
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                padding: 10,
+                cornerRadius: 10,
+                callbacks: { label: (item) => `${Number(item.raw).toLocaleString()} kcal` }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { maxTicksLimit: 7, color: '#94a3b8', font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { color: '#94a3b8', font: { size: 11 }, callback: (v) => `${v}` } }
+            }
+          }
+        });
+      }
+
+      function renderWorkoutItemHtml(w) {
+        return `
+          <div class="py-3 flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-slate-400">${formatDisplayDate(w.date)}</span>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">${Number(w.calories).toLocaleString()} kcal</span>
+              </div>
+              <p class="font-bold text-sm text-slate-800 mt-1">${escapeHtml(w.name)} <span class="text-xs font-medium text-slate-500">（${w.duration}分）</span></p>
+              ${w.memo ? `<p class="text-xs text-slate-500 mt-1 break-words">${escapeHtml(w.memo)}</p>` : ''}
+            </div>
+            <button type="button" data-del-workout="${w.id}" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 active:scale-95 transition shrink-0" aria-label="削除">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        `;
+      }
+
+      function renderRecentWorkouts() {
+        $('wkRecentCount').textContent = `${workouts.length}件`;
+        const recent = workouts.slice(0, 10);
+        $('wkRecentList').innerHTML = recent.length === 0
+          ? '<div class="py-8 text-center text-slate-400 text-sm">まだトレーニング記録がありません。</div>'
+          : recent.map(renderWorkoutItemHtml).join('');
+      }
+
+      // ==========================================
+      // タブ4：履歴・設定
+      // ==========================================
+      function renderFullHistory() {
+        document.querySelectorAll('.history-mode-btn').forEach(btn => {
+          const active = btn.dataset.hmode === historyMode;
+          btn.className = active
+            ? 'history-mode-btn px-3 py-1 text-xs font-bold rounded-lg bg-white text-emerald-600 shadow-xs transition'
+            : 'history-mode-btn px-3 py-1 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-700 transition';
+        });
+
+        const container = $('fullHistoryList');
+        if (historyMode === 'workout') {
+          container.innerHTML = workouts.length === 0
+            ? '<div class="py-10 text-center text-slate-400 text-sm">トレーニング記録がありません。</div>'
+            : workouts.map(renderWorkoutItemHtml).join('');
+          return;
+        }
+
+        if (records.length === 0) {
+          container.innerHTML = '<div class="py-10 text-center text-slate-400 text-sm">体重記録がありません。</div>';
+          return;
+        }
+
+        const reversed = [...records].reverse();
+        container.innerHTML = reversed.map((rec, idx) => {
+          const prev = reversed[idx + 1] || null;
+          let diffHtml = '<span class="text-xs text-slate-300">--</span>';
+          if (prev) {
+            const diff = +(rec.weight - prev.weight).toFixed(1);
+            if (diff < 0) diffHtml = `<span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">${diff.toFixed(1)}</span>`;
+            else if (diff > 0) diffHtml = `<span class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-full">+${diff.toFixed(1)}</span>`;
+            else diffHtml = `<span class="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">±0.0</span>`;
+          }
+          const extras = [];
+          if (rec.bodyFat != null) extras.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">体脂肪 ${Number(rec.bodyFat).toFixed(1)}%</span>`);
+          if (rec.calories != null) extras.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">${Number(rec.calories).toLocaleString()} kcal</span>`);
+
+          return `
+            <div class="py-3 flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">${`<span class="text-xs font-semibold text-slate-400">${formatDisplayDate(rec.date)}</span>`}${diffHtml}</div>
+                <div class="flex items-baseline gap-1 mt-0.5">
+                  <span class="text-lg font-bold text-slate-800">${rec.weight.toFixed(1)}</span>
+                  <span class="text-xs text-slate-500">kg</span>
+                </div>
+                ${extras.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${extras.join('')}</div>` : ''}
+                ${rec.memo ? `<p class="text-xs text-slate-500 mt-1 break-words">${escapeHtml(rec.memo)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-edit-weight="${rec.date}" class="p-2 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition" aria-label="編集">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <button type="button" data-del-weight="${rec.date}" class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition" aria-label="削除">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function populateSettingsForm() {
+        $('settingTargetWeight').value = settings.targetWeight ?? '';
+        $('settingHeight').value = settings.height ?? '';
+        $('settingAge').value = settings.age ?? '';
+        $('settingGender').value = settings.gender ?? '';
+      }
+
+      // ==========================================
+      // サンプルデータ・エクスポート・インポート
+      // ==========================================
+      function loadSampleData() {
+        const today = new Date();
+        const sampleRecords = [];
+        const sampleWorkouts = [];
+        let baseWeight = 66.8;
+
+        for (let i = 29; i >= 0; i--) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+          baseWeight = Math.max(60, baseWeight - 0.07);
+          const weight = +(baseWeight + Math.sin(i * 1.3) * 0.3).toFixed(1);
+          sampleRecords.push({
+            date: dateStr,
+            weight,
+            bodyFat: i % 2 === 0 ? +(21.2 - (29 - i) * 0.04).toFixed(1) : null,
+            calories: i % 3 === 0 ? 1850 : null,
+            memo: i % 5 === 0 ? '体調良好' : ''
+          });
+
+          // 2日に1回ペースでトレーニング記録を生成
+          if (i % 2 === 0 || i === 0) {
+            const ex = EXERCISES[(i * 3) % 10];
+            const dur = [20, 30, 40][i % 3];
+            sampleWorkouts.push({
+              id: Date.now() - i * 10000,
+              date: dateStr,
+              name: ex.name,
+              duration: dur,
+              mets: ex.mets,
+              calories: calcCalories(ex.mets, weight, dur),
+              memo: i === 0 ? '今日も継続できた！' : ''
+            });
+          }
+        }
+
+        records = sampleRecords;
+        workouts = sampleWorkouts;
+        settings = { targetWeight: 63.0, height: 170.0, age: 30, gender: '' };
+        saveData();
+        renderAll();
+        syncWorkoutWeightInput();
+        updateWorkoutCalcPreview();
+        showToast('体重＆トレのサンプルデータを読み込みました');
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // ==========================================
+      // イベントリスナー
+      // ==========================================
+      // ナビゲーション
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      $('quickGoWorkoutBtn').addEventListener('click', () => switchTab('workout'));
+
+      // 任意項目トグル
+      $('toggleOptionalBtn').addEventListener('click', () => {
+        $('optionalFields').classList.toggle('hidden');
+        $('optionalChevron').classList.toggle('rotate-180');
+      });
+
+      // 体重記録保存
+      $('weightForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = $('inputDate').value;
+        const weight = parseFloat($('inputWeight').value);
+        if (!date || isNaN(weight)) return;
+
+        const rec = {
+          date,
+          weight: +weight.toFixed(1),
+          bodyFat: $('inputBodyFat').value !== '' ? +parseFloat($('inputBodyFat').value).toFixed(1) : null,
+          calories: $('inputCalories').value !== '' ? parseInt($('inputCalories').value, 10) : null,
+          memo: $('inputMemo').value.trim()
+        };
+
+        const idx = records.findIndex(r => r.date === date);
+        if (idx >= 0) {
+          records[idx] = rec;
+          showToast(`${formatShortDate(date)} の体重を更新しました`);
+        } else {
+          records.push(rec);
+          showToast('体重を記録しました');
+        }
+
+        saveData();
+        renderAll();
+        resetWeightForm();
+      });
+
+      function resetWeightForm() {
+        $('weightForm').reset();
+        $('inputDate').value = getTodayString();
+        $('weightFormTitle').innerHTML = '<span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span>今日の体重を記録';
+        $('cancelWeightEditBtn').classList.add('hidden');
+        $('weightSubmitBtn').querySelector('span').textContent = '体重を記録する';
+      }
+      $('cancelWeightEditBtn').addEventListener('click', resetWeightForm);
+
+      // 体重グラフ期間切替
+      document.querySelectorAll('.weight-range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          weightRange = btn.dataset.range;
+          renderWeightChart();
+        });
+      });
+
+      // トレーニング提案
+      $('generateMenuBtn').addEventListener('click', generatePersonalizedMenu);
+      $('completeSuggestedMenuBtn').addEventListener('click', () => {
+        if (!lastSuggestedMenu) return;
+        workouts.unshift({
+          id: Date.now(),
+          date: getTodayString(),
+          name: `提案：${lastSuggestedMenu.title}`,
+          duration: lastSuggestedMenu.totalMins,
+          mets: lastSuggestedMenu.avgMets,
+          calories: lastSuggestedMenu.totalKcal,
+          memo: lastSuggestedMenu.items.map(i => i.name).join(' / ')
+        });
+        saveData();
+        renderAll();
+        showToast('提案メニューをトレーニング記録に追加しました！');
+      });
+
+      // 消費カロリーリアルタイム計算
+      ['wkExercise', 'wkCustomMets', 'wkWeight', 'wkDuration'].forEach(id => {
+        $(id).addEventListener('input', updateWorkoutCalcPreview);
+        $(id).addEventListener('change', updateWorkoutCalcPreview);
+      });
+
+      // トレーニング記録保存
+      $('workoutForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = $('wkDate').value;
+        const exId = $('wkExercise').value;
+        const isCustom = exId === 'custom';
+        const name = isCustom
+          ? ($('wkCustomName').value.trim() || 'カスタムトレーニング')
+          : (EXERCISES.find(ex => ex.id === exId)?.name || 'トレーニング');
+        const mets = isCustom
+          ? parseFloat($('wkCustomMets').value) || 5.0
+          : (EXERCISES.find(ex => ex.id === exId)?.mets || 5.0);
+        const weight = parseFloat($('wkWeight').value) || getCurrentWeightForCalc();
+        const duration = parseInt($('wkDuration').value, 10) || 0;
+        if (!date || duration <= 0) return;
+
+        workouts.unshift({
+          id: Date.now(),
+          date,
+          name,
+          duration,
+          mets,
+          calories: calcCalories(mets, weight, duration),
+          memo: $('wkMemo').value.trim()
+        });
+
+        saveData();
+        renderAll();
+        $('wkMemo').value = '';
+        if (isCustom) $('wkCustomName').value = '';
+        showToast('トレーニングを記録しました！');
+      });
+
+      // トレグラフ期間切替
+      document.querySelectorAll('.wk-range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          workoutRange = btn.dataset.wkrange;
+          renderWorkoutChart();
+        });
+      });
+
+      // 履歴モード切替
+      document.querySelectorAll('.history-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          historyMode = btn.dataset.hmode;
+          renderFullHistory();
+        });
+      });
+
+      // 削除・編集のイベント委譲（トレ記録＆履歴）
+      document.body.addEventListener('click', (e) => {
+        const delWkBtn = e.target.closest('[data-del-workout]');
+        if (delWkBtn) {
+          const id = Number(delWkBtn.dataset.delWorkout);
+          showConfirm('トレーニング記録を削除しますか？', 'この操作は取り消せません。', '削除する', true, () => {
+            workouts = workouts.filter(w => w.id !== id);
+            saveData();
+            renderAll();
+            showToast('記録を削除しました');
+          });
+          return;
+        }
+
+        const delWBtn = e.target.closest('[data-del-weight]');
+        if (delWBtn) {
+          const date = delWBtn.dataset.delWeight;
+          showConfirm('体重記録を削除しますか？', `${formatDisplayDate(date)} の記録を削除します。`, '削除する', true, () => {
+            records = records.filter(r => r.date !== date);
+            saveData();
+            renderAll();
+            showToast('体重記録を削除しました');
+          });
+          return;
+        }
+
+        const editWBtn = e.target.closest('[data-edit-weight]');
+        if (editWBtn) {
+          const target = records.find(r => r.date === editWBtn.dataset.editWeight);
+          if (!target) return;
+          switchTab('home');
+          $('inputDate').value = target.date;
+          $('inputWeight').value = target.weight;
+          $('inputBodyFat').value = target.bodyFat ?? '';
+          $('inputCalories').value = target.calories ?? '';
+          $('inputMemo').value = target.memo ?? '';
+          if (target.bodyFat != null || target.calories != null || target.memo) {
+            $('optionalFields').classList.remove('hidden');
+            $('optionalChevron').classList.add('rotate-180');
+          }
+          $('weightFormTitle').innerHTML = '<span class="w-1.5 h-5 bg-amber-500 rounded-full"></span>体重記録を編集中';
+          $('cancelWeightEditBtn').classList.remove('hidden');
+          $('weightSubmitBtn').querySelector('span').textContent = 'この内容で更新する';
+          $('weightFormSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+
+      // 設定保存
+      $('settingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        settings = {
+          targetWeight: $('settingTargetWeight').value !== '' ? +parseFloat($('settingTargetWeight').value).toFixed(1) : null,
+          height: $('settingHeight').value !== '' ? +parseFloat($('settingHeight').value).toFixed(1) : null,
+          age: $('settingAge').value !== '' ? parseInt($('settingAge').value, 10) : null,
+          gender: $('settingGender').value
+        };
+        saveData();
+        renderAll();
+        showToast('設定を保存しました');
+      });
+
+      // CSV / JSON エクスポート・インポート
+      $('exportWeightCsvBtn').addEventListener('click', () => {
+        if (!records.length) return showToast('体重データがありません');
+        const rows = records.map(r => [r.date, r.weight.toFixed(1), r.bodyFat ?? '', r.calories ?? '', `"${(r.memo || '').replace(/"/g, '""')}"`].join(','));
+        downloadFile('\uFEFF日付,体重(kg),体脂肪率(%),摂取カロリー(kcal),メモ\n' + rows.join('\n'), `weight_${getTodayString()}.csv`, 'text/csv;charset=utf-8;');
+        showToast('体重CSVを書き出しました');
+      });
+
+      $('exportWorkoutCsvBtn').addEventListener('click', () => {
+        if (!workouts.length) return showToast('トレーニング記録がありません');
+        const rows = workouts.map(w => [w.date, `"${w.name.replace(/"/g, '""')}"`, w.duration, w.mets, w.calories, `"${(w.memo || '').replace(/"/g, '""')}"`].join(','));
+        downloadFile('\uFEFF日付,種目,時間(分),METs,消費カロリー(kcal),メモ\n' + rows.join('\n'), `workouts_${getTodayString()}.csv`, 'text/csv;charset=utf-8;');
+        showToast('トレーニングCSVを書き出しました');
+      });
+
+      $('exportJsonBtn').addEventListener('click', () => {
+        downloadFile(JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), settings, records, workouts }, null, 2), `fitlog_backup_${getTodayString()}.json`, 'application/json');
+        showToast('JSONバックアップを保存しました');
+      });
+
+      $('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (Array.isArray(data.records)) records = data.records;
+            if (Array.isArray(data.workouts)) workouts = data.workouts;
+            if (data.settings) settings = { ...settings, ...data.settings };
+            saveData();
+            renderAll();
+            showToast('バックアップを復元しました');
+          } catch {
+            showToast('JSONの読み込みに失敗しました');
+          } finally {
+            $('importJsonInput').value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // サンプル読み込み＆全削除
+      $('loadSampleBtn').addEventListener('click', loadSampleData);
+      $('loadSampleInSettingsBtn').addEventListener('click', () => {
+        if (records.length || workouts.length) {
+          showConfirm('サンプルデータを読み込みますか？', '現在の記録はサンプルデータで上書きされます。', '読み込む', false, loadSampleData);
+        } else {
+          loadSampleData();
+        }
+      });
+
+      $('clearAllDataBtn').addEventListener('click', () => {
+        showConfirm('すべてのデータをリセットしますか？', '体重・トレーニング記録・設定がすべて消去されます。', 'すべて削除', true, () => {
+          records = [];
+          workouts = [];
+          settings = { targetWeight: null, height: null, age: null, gender: '' };
+          saveData();
+          renderAll();
+          resetWeightForm();
+          showToast('すべてのデータをリセットしました');
+        });
+      });
+
+      // 確認モーダル
+      $('confirmCancelBtn').addEventListener('click', closeConfirm);
+      $('confirmOkBtn').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+
+      // ==========================================
+      // 初期化
+      // ==========================================
+      initExerciseSelect();
+      $('inputDate').value = getTodayString();
+      $('wkDate').value = getTodayString();
+      loadData();
+      syncWorkoutWeightInput();
+      updateWorkoutCalcPreview();
+      renderAll();
+      switchTab('home');
+    })();
+  </script>
+</body>
+</html>
